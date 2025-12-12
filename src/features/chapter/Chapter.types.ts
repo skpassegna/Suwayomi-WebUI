@@ -49,3 +49,8 @@ export type ChapterScanlatorInfo = Pick<ChapterType, 'scanlator'>;
 export type ChapterRealUrlInfo = Pick<ChapterType, 'realUrl'>;
 
 export type ChapterNameInfo = Pick<ChapterType, 'name'>;
+
+export type ChapterGroup<T> =
+    | { isGroup: true; mangaId: number; chapters: T[] }
+    | { isGroup: false; mangaId: number; chapters: T[] };
+export type DateAndSeriesGroupedChapters<T> = Record<string, ChapterGroup<T>[]>;

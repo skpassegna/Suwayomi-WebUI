@@ -21,6 +21,7 @@ import { getErrorMessage } from '@/lib/HelperFunctions.ts';
 import { ChapterHistoryCard } from '@/features/history/components/ChapterHistoryCard.tsx';
 import { Chapters } from '@/features/chapter/services/Chapters.ts';
 import { useAppTitle } from '@/features/navigation-bar/hooks/useAppTitle.ts';
+import { SeriesChapterGroupCard } from '@/features/chapter/components/SeriesChapterGroupCard/SeriesChapterGroupCard.tsx';
 
 export const History: React.FC = () => {
     const { t } = useTranslation();
@@ -41,18 +42,25 @@ export const History: React.FC = () => {
     const endCursor = chapterHistoryData?.chapters.pageInfo.endCursor;
     const readEntries = chapterHistoryData?.chapters.nodes ?? [];
     const groupedHistory = useMemo(
-        () => Object.entries(Chapters.groupByDate(readEntries, 'lastReadAt')),
+        () => Object.entries(Chapters.groupByDateAndSeries(readEntries, 'lastReadAt')),
         [readEntries],
     );
     const groupCounts: number[] = useMemo(
         () => groupedHistory.map((group) => group[VirtuosoUtil.ITEMS].length),
         [groupedHistory],
     );
+    const flattenedHistory = useMemo(
+        () => groupedHistory.flatMap((group) => group[VirtuosoUtil.ITEMS]),
+        [groupedHistory],
+    );
 
     const computeItemKey = VirtuosoUtil.useCreateGroupedComputeItemKey(
         groupCounts,
         useCallback((index) => groupedHistory[index][VirtuosoUtil.GROUP], [groupedHistory]),
-        useCallback((index) => readEntries[index].id, [readEntries]),
+        useCallback((index) => {
+            const group = flattenedHistory[index];
+            return group.isGroup ? group.mangaId : group.chapters[0].id;
+        }, [flattenedHistory]),
     );
 
     const loadMore = useCallback(() => {
@@ -94,11 +102,17 @@ export const History: React.FC = () => {
                 </StyledGroupHeader>
             )}
             computeItemKey={computeItemKey}
-            itemContent={(index) => (
-                <StyledGroupItemWrapper>
-                    <ChapterHistoryCard chapter={readEntries[index]} />
-                </StyledGroupItemWrapper>
-            )}
+            itemContent={(index) => {
+                const chapterGroup = flattenedHistory[index];
+                return (
+                    <StyledGroupItemWrapper>
+                        <SeriesChapterGroupCard
+                            chapterGroup={chapterGroup}
+                            renderChapterCard={(chapter) => <ChapterHistoryCard chapter={chapter} />}
+                        />
+                    </StyledGroupItemWrapper>
+                );
+            }}
         />
     );
 };
