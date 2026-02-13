@@ -33,12 +33,14 @@ import {
     ChapterAction,
     ChapterBookmarkInfo,
     ChapterDownloadInfo,
+    ChapterGroup,
     ChapterIdInfo,
     ChapterMangaInfo,
     ChapterNumberInfo,
     ChapterReadInfo,
     ChapterScanlatorInfo,
     ChapterSourceOrderInfo,
+    DateAndSeriesGroupedChapters,
 } from '@/features/chapter/Chapter.types.ts';
 import { assertIsDefined } from '@/base/Asserts.ts';
 import { DirectionOffset } from '@/base/Base.types.ts';
@@ -452,6 +454,37 @@ export class Chapters {
             string,
             T[]
         >;
+    }
+
+    /**
+     * Returns the chapters grouped by date and then by series.
+     */
+    static groupByDateAndSeries<
+        T extends ChapterMangaInfo &
+            (Pick<ChapterType, 'lastReadAt'> | Pick<ChapterType, 'fetchedAt'> | Pick<ChapterType, 'uploadDate'>),
+        K extends keyof ExtractCommon<OmitNotMatching<ChapterType, 'lastReadAt' | 'fetchedAt' | 'uploadDate'>, T>,
+    >(chapters: T[], key: K): DateAndSeriesGroupedChapters<T> {
+        const groupedByDate = this.groupByDate(chapters, key);
+
+        return Object.fromEntries(
+            Object.entries(groupedByDate).map(([date, dateChapters]) => {
+                const groupedByManga = Object.groupBy(dateChapters, (chapter) => chapter.mangaId);
+
+                const chapterGroups: ChapterGroup<T>[] = Object.entries(groupedByManga).map(
+                    ([mangaId, mangaChapters]) => {
+                        assertIsDefined(mangaChapters);
+                        const isGroup = mangaChapters.length > 1;
+                        return {
+                            isGroup,
+                            mangaId: Number(mangaId),
+                            chapters: mangaChapters,
+                        };
+                    },
+                );
+
+                return [date, chapterGroups];
+            }),
+        );
     }
 
     static getMissingCount<Chapter extends ChapterNumberInfo>(chapters: Chapter[]): number {

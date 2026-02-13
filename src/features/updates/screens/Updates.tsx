@@ -24,6 +24,7 @@ import { ChapterUpdateCard } from '@/features/updates/components/ChapterUpdateCa
 import { useNavBarContext } from '@/features/navigation-bar/NavbarContext.tsx';
 import { Chapters } from '@/features/chapter/services/Chapters.ts';
 import { useAppTitleAndAction } from '@/features/navigation-bar/hooks/useAppTitleAndAction.ts';
+import { SeriesChapterGroupCard } from '@/features/chapter/components/SeriesChapterGroupCard/SeriesChapterGroupCard.tsx';
 import { GROUPED_VIRTUOSO_Z_INDEX } from '@/lib/virtuoso/Virtuoso.constants.ts';
 
 export const Updates: React.FC = () => {
@@ -44,18 +45,25 @@ export const Updates: React.FC = () => {
     const endCursor = chapterUpdateData?.chapters.pageInfo.endCursor;
     const updateEntries = chapterUpdateData?.chapters.nodes ?? [];
     const groupedUpdates = useMemo(
-        () => Object.entries(Chapters.groupByDate(updateEntries, 'fetchedAt')),
+        () => Object.entries(Chapters.groupByDateAndSeries(updateEntries, 'fetchedAt')),
         [updateEntries],
     );
     const groupCounts: number[] = useMemo(
         () => groupedUpdates.map((group) => group[VirtuosoUtil.ITEMS].length),
         [groupedUpdates],
     );
+    const flattenedUpdates = useMemo(
+        () => groupedUpdates.flatMap((group) => group[VirtuosoUtil.ITEMS]),
+        [groupedUpdates],
+    );
 
     const computeItemKey = VirtuosoUtil.useCreateGroupedComputeItemKey(
         groupCounts,
         useCallback((index) => groupedUpdates[index][VirtuosoUtil.GROUP], [groupedUpdates]),
-        useCallback((index) => updateEntries[index].id, [updateEntries]),
+        useCallback((index) => {
+            const group = flattenedUpdates[index];
+            return group.isGroup ? group.mangaId : group.chapters[0].id;
+        }, [flattenedUpdates]),
     );
 
     const lastUpdateTimestampCompRef = useRef<HTMLElement>(null);
@@ -129,11 +137,17 @@ export const Updates: React.FC = () => {
                     </StyledGroupHeader>
                 )}
                 computeItemKey={computeItemKey}
-                itemContent={(index) => (
-                    <StyledGroupItemWrapper>
-                        <ChapterUpdateCard chapter={updateEntries[index]} />
-                    </StyledGroupItemWrapper>
-                )}
+                itemContent={(index) => {
+                    const chapterGroup = flattenedUpdates[index];
+                    return (
+                        <StyledGroupItemWrapper>
+                            <SeriesChapterGroupCard
+                                chapterGroup={chapterGroup}
+                                renderChapterCard={(chapter) => <ChapterUpdateCard chapter={chapter} />}
+                            />
+                        </StyledGroupItemWrapper>
+                    );
+                }}
             />
         </>
     );
